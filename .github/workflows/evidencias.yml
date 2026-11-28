@@ -1,0 +1,164 @@
+name: Evidencias Exklusive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar dependencias backend
+        run: |
+          pip install -r exklusive-app/backend/requirements.txt
+          pip install playwright python-docx pytest
+          python -m playwright install --with-deps chromium
+
+      - name: Compilar frontend React
+        working-directory: exklusive-app/frontend
+        run: |
+          npm install
+          npm run build
+
+      - name: Ejecutar pruebas y generar capturas
+        run: |
+          mkdir -p evidencias
+          export EXKLUSIVE_DB="$RUNNER_TEMP/taller-demo.db"
+
+          cd exklusive-app/backend
+          python -m pytest -v
+          python -m uvicorn main:app --host 127.0.0.1 --port 8000 > ../../evidencias/servidor.log 2>&1 &
+          cd ../..
+
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8000/openapi.json >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:8000/openapi.json > evidencias/openapi.json
+
+          python <<'PY'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright, expect
+
+          out = Path("evidencias")
+          url = "http://127.0.0.1:8000"
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page(
+                  viewport={"width": 1440, "height": 900},
+                  device_scale_factor=1
+              )
+
+              page.goto(url + "/docs")
+              expect(page.locator(".swagger-ui .opblock").first).to_be_visible(timeout=60000)
+              page.screenshot(
+                  path=str(out / "01_swagger.png"),
+                  full_page=True
+              )
+
+              page.goto(url)
+              expect(page.get_by_role("heading", name="Resumen del taller")).to_be_visible()
+              expect(page.locator(".stats")).to_be_visible()
+              page.screenshot(
+                  path=str(out / "02_inicio.png"),
+                  full_page=True
+              )
+
+              page.get_by_role("link", name="Nuevo ingreso").click()
+
+              datos = [
+                  ("Placa", "XYZ987"),
+                  ("Cliente", "Cliente de prueba"),
+                  ("Vehículo", "Audi A4"),
+                  ("Servicio solicitado", "Revision de frenos")
+              ]
+
+              for label, value in datos:
+                  page.get_by_label(label, exact=True).fill(value)
+
+              page.screenshot(
+                  path=str(out / "03_formulario.png"),
+                  full_page=True
+              )
+
+              with page.expect_response(
+                  lambda r: "/api/ordenes" in r.url
+                  and r.request.method == "POST"
+              ) as response:
+                  page.get_by_role("button", name="Guardar orden").click()
+
+              assert response.value.status == 201
+
+              expect(page.get_by_role("cell", name="XYZ987")).to_be_visible()
+
+              page.get_by_label("Buscar por placa").fill("XYZ987")
+
+              row = page.get_by_role("row").filter(has_text="XYZ987")
+              expect(row).to_be_visible()
+
+              page.screenshot(
+                  path=str(out / "04_consulta.png"),
+                  full_page=True
+              )
+
+              with page.expect_response(
+                  lambda r: "/api/ordenes/" in r.url
+                  and r.request.method == "PATCH"
+              ) as response:
+                  row.get_by_role("combobox").select_option("Listo")
+
+              assert response.value.status == 200
+
+              expect(row.get_by_role("combobox")).to_have_value("Listo")
+
+              page.reload()
+
+              expect(
+                  page.get_by_role("row")
+                  .filter(has_text="XYZ987")
+                  .get_by_role("combobox")
+              ).to_have_value("Listo")
+
+              page.screenshot(
+                  path=str(out / "05_estado.png"),
+                  full_page=True
+              )
+
+              browser.close()
+
+          (out / "resultado.txt").write_text(
+              "Pruebas exitosas: compilacion de React, Swagger, "
+              "registro de orden HTTP 201, consulta por placa, "
+              "actualizacion HTTP 200 y persistencia de datos.",
+              encoding="utf-8"
+          )
+          PY
+
+      - name: Publicar evidencias
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Exklusive-evidencias
+          path: evidencias/
+          retention-days: 30
