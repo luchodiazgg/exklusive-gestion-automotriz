@@ -1,0 +1,8 @@
+test_flujo (test_api.ApiTest.test_flujo) ... ok
+test_openapi (test_api.ApiTest.test_openapi) ... ok
+test_validacion (test_api.ApiTest.test_validacion) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.049s
+
+OK
