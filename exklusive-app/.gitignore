@@ -1,6 +1,11 @@
-node_modules/
-dist/
-__pycache__/
 .venv/
+node_modules/
+__pycache__/
 *.db
+*.db-shm
+*.db-wal
 .env
+frontend/dist/
+.pytest_cache/
+
+backend/backups/

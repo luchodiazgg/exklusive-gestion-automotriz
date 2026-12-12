@@ -1,0 +1,12 @@
+test_edicion_y_busqueda (test_api.ApiTest.test_edicion_y_busqueda) ... ok
+test_flujo_y_persistencia (test_api.ApiTest.test_flujo_y_persistencia) ... ok
+test_foto_y_reporte (test_api.ApiTest.test_foto_y_reporte) ... ok
+test_migracion (test_api.ApiTest.test_migracion) ... ok
+test_permisos (test_api.ApiTest.test_permisos) ... ok
+test_sesion (test_api.ApiTest.test_sesion) ... ok
+test_validacion (test_api.ApiTest.test_validacion) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.817s
+
+OK

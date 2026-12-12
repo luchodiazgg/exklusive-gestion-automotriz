@@ -1,0 +1,19 @@
+{
+  "filas_sinteticas": 50000,
+  "repeticiones_por_escenario": 200,
+  "sin_indice": {
+    "mediana_ms": 1.7732,
+    "p95_ms": 2.05486,
+    "plan": [
+      "SCAN ordenes"
+    ]
+  },
+  "con_indice": {
+    "mediana_ms": 0.00424,
+    "p95_ms": 0.0048,
+    "plan": [
+      "SEARCH ordenes USING INDEX idx_orden_placa (placa=?)"
+    ]
+  },
+  "nota": "Consulta SQLite por placa exacta; no mide red ni interfaz. Los resultados dependen del equipo."
+}
